@@ -49,6 +49,9 @@ kbd{background:#1c2b44;border-radius:4px;padding:1px 6px;font-family:inherit;fon
 .minimap canvas{display:block;width:210px;height:150px;border-radius:8px}
 .exit{position:fixed;right:16px;top:78px;z-index:20}
 .crosshair{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 0 0 2px rgba(0,0,0,.25);z-index:15;pointer-events:none}
+.lockhint{position:fixed;left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:8px 14px;font-size:12px;font-weight:600;color:var(--cyan);z-index:15;pointer-events:none}
+body.locked .lockhint,body.touch .lockhint{display:none}
+body.locked #stage canvas{cursor:none}
 .prompt{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:25;display:none;align-items:center;gap:14px;padding:10px 12px 10px 16px;border-color:rgba(67,229,245,.45)}
 .prompt.show{display:flex}
 .prompt span{font-size:13px;font-weight:600}
@@ -147,7 +150,8 @@ body.touch .help{display:none!important}
 
 <div class="walkhud">
  <div class="crosshair" aria-hidden="true"></div>
- <div class="help glass"><b>CONTROLS</b><br><kbd>W A S D</kbd> / arrows move · <kbd>Shift</kbd> run<br>Drag the mouse to look around<br><kbd>E</kbd> or click a marker to interact · <kbd>Esc</kbd> close</div>
+ <div class="help glass"><b>CONTROLS</b><br><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run<br>Click the screen, then move the mouse to look<br><kbd>E</kbd> or click a marker to interact<br><kbd>Esc</kbd> release mouse / close panel</div>
+ <div class="lockhint glass" aria-hidden="true">Click to look around</div>
  <div class="minimap glass"><canvas id="minimap" width="420" height="300" aria-label="Minimap showing your position"></canvas></div>
  <button class="btn dark sm exit" id="exitBtn">← Exit to campus view</button>
 </div>
@@ -702,7 +706,7 @@ addHotspot('sports',26.5,-2,40,0,'SPORTS RECORDS','Sports Field',renders.sports,
 const keys={};
 let panelOpen=false;
 function openPanel(h){
- panelOpen=true;Object.keys(keys).forEach(k=>keys[k]=false);
+ panelOpen=true;Object.keys(keys).forEach(k=>keys[k]=false);unlockPointer();
  $('#panelEyebrow').textContent=h.eyebrow;$('#panelTitle').textContent=h.name;
  h.render($('#panelBody'));$('#panelBody').scrollTop=0;
  $('#panel').classList.add('show');$('#closeBtn').focus();
@@ -722,7 +726,7 @@ function enterWalk(x=0,z=24,targetYaw=0,then){
  document.body.classList.add('walking');
 }
 function exitWalk(){
- closePanel();document.body.classList.remove('walking');mode='orbit';controls.enabled=true;
+ unlockPointer();closePanel();document.body.classList.remove('walking');mode='orbit';controls.enabled=true;
  camera.position.copy(ORBIT_POS);controls.target.set(0,2,4);controls.update();
  $('#locChip').textContent='Campus overview';lastLoc='';nearest=null;$('#prompt').classList.remove('show');
 }
@@ -747,15 +751,37 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));
 const cvs=renderer.domElement;cvs.tabIndex=0;
+const PITCH_LIMIT=Math.PI/2-0.05;
+const LOOK_SENSITIVITY=0.0022;
+const clampPitch=p=>Math.max(-PITCH_LIMIT,Math.min(PITCH_LIMIT,p));
+const isLocked=()=>document.pointerLockElement===cvs;
+function lockPointer(){
+ if(isTouch||isLocked()||!cvs.requestPointerLock)return;
+ try{const r=cvs.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch{}
+}
+function unlockPointer(){if(isLocked())document.exitPointerLock();}
+document.addEventListener('pointerlockchange',()=>document.body.classList.toggle('locked',isLocked()));
+document.addEventListener('mousemove',e=>{
+ if(!isLocked()||mode!=='walk'||panelOpen)return;
+ yaw-=e.movementX*LOOK_SENSITIVITY;
+ pitch=clampPitch(pitch-e.movementY*LOOK_SENSITIVITY);
+});
 let drag=null;
-cvs.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,id:e.pointerId};if(mode==='walk')cvs.setPointerCapture(e.pointerId);});
-cvs.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||mode!=='walk')return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
- const k=isTouch?0.006:0.0045;yaw-=dx*k;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*k*0.8));});
+cvs.addEventListener('pointerdown',e=>{
+ const wasLocked=isLocked();
+ drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,id:e.pointerId,wasLocked};
+ if(mode==='walk'&&!panelOpen&&!wasLocked)lockPointer();
+ if(mode==='walk'&&!isLocked())cvs.setPointerCapture(e.pointerId);
+});
+cvs.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||mode!=='walk'||isLocked())return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+ const k=isTouch?0.006:0.0045;yaw-=dx*k;pitch=clampPitch(pitch-dy*k*0.8);});
 const raycaster=new THREE.Raycaster();const ndc=new THREE.Vector2();
 cvs.addEventListener('pointerup',e=>{
- if(!drag||drag.id!==e.pointerId)return;const moved=Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy);drag=null;
+ if(!drag||drag.id!==e.pointerId)return;const {wasLocked}=drag;const moved=wasLocked?0:Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy);drag=null;
  if(moved>6||panelOpen)return;
- ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);raycaster.setFromCamera(ndc,camera);
+ if(mode==='walk'&&!isTouch&&!wasLocked)return;
+ if(wasLocked)ndc.set(0,0);else ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+ raycaster.setFromCamera(ndc,camera);
  const targets=hotspots.map(h=>h.hit);if(roof.visible)targets.push(roof);
  const hit=raycaster.intersectObjects(targets,false)[0];
  const h=hit?.object.userData.hotspot;
@@ -786,8 +812,7 @@ function updateWalk(dt){
  let moving=false;
  if(!panelOpen){
   let f=0,s=0;
-  if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
-  if(keys.ArrowLeft||keys.KeyQ)yaw+=1.9*dt;if(keys.ArrowRight)yaw-=1.9*dt;
+  if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
   f+=joy.y;s+=joy.x;const len=Math.hypot(f,s);if(len>1){f/=len;s/=len;}
   const sp=(keys.ShiftLeft||keys.ShiftRight)?7.5:4.2;
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);

@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SYNCLASS 3D | Walk Inside the Intelligent School</title>
+<style>
+:root{
+--bg:#070b16;--panel:#101a2c;--panel2:#16243b;
+--cyan:#43e5f5;--blue:#6485ff;--purple:#a77bff;
+--green:#45e3a4;--orange:#ffbb67;--red:#ff6e83;
+--text:#f3f7ff;--muted:#99a9c4;--border:rgba(255,255,255,.1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:Geist,Inter,Arial,sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;touch-action:none;outline:none}
+.glass{background:rgba(9,15,29,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:14px}
+.topbar{position:fixed;top:12px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;z-index:20}
+.brand{font-weight:900;letter-spacing:3px;font-size:18px;color:var(--cyan);white-space:nowrap}
+.brand span{color:#fff}
+.brand small{color:var(--muted);font-size:10px;letter-spacing:2px;font-weight:600;margin-left:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font-size:11px;padding:6px 10px;border-radius:20px;background:#13233a;color:#cfe0ff;white-space:nowrap}
+.chip.live{color:var(--green);background:#123227}
+.chip.loc{color:var(--cyan);background:#11304a;font-weight:700}
+.intro{position:fixed;left:16px;bottom:16px;max-width:420px;padding:22px;z-index:20}
+.eyebrow{font-size:10px;letter-spacing:3px;color:var(--cyan);font-weight:700}
+.intro h1{font-size:30px;line-height:1.05;margin:10px 0}
+.intro h1 span{color:var(--cyan)}
+.intro p{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 16px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;background:var(--cyan);color:#07121e;padding:11px 16px;border-radius:9px;font-weight:700;font-size:13px}
+.btn:hover{filter:brightness(1.1)}
+.btn.outline{background:transparent;color:var(--cyan);border:1px solid var(--cyan)}
+.btn.dark{background:#1a2941;color:#fff}
+.btn.sm{padding:8px 12px;font-size:12px}
+.hint{font-size:11px;color:#7f90ad;margin-top:12px;line-height:1.5}
+.walkhud{display:none}
+body.walking .walkhud{display:block}
+body.walking .intro{display:none}
+.help{position:fixed;left:16px;bottom:16px;padding:12px 14px;font-size:11px;color:#b9c7de;line-height:1.8;z-index:20;max-width:270px}
+.help b{color:var(--cyan)}
+kbd{background:#1c2b44;border-radius:4px;padding:1px 6px;font-family:inherit;font-size:10px;color:#fff;border:1px solid #2c3f5f}
+.minimap{position:fixed;right:16px;bottom:16px;padding:8px;z-index:20}
+.minimap canvas{display:block;width:210px;height:150px;border-radius:8px}
+.exit{position:fixed;right:16px;top:78px;z-index:20}
+.crosshair{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 0 0 2px rgba(0,0,0,.25);z-index:15;pointer-events:none}
+.prompt{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:25;display:none;align-items:center;gap:14px;padding:10px 12px 10px 16px;border-color:rgba(67,229,245,.45)}
+.prompt.show{display:flex}
+.prompt span{font-size:13px;font-weight:600}
+.prompt small{display:block;color:var(--muted);font-size:11px}
+.panel{position:fixed;top:78px;right:16px;bottom:16px;width:min(440px,calc(100vw - 32px));z-index:40;display:none;flex-direction:column;overflow:hidden}
+.panel.show{display:flex;animation:slide .25s ease}
+@keyframes slide{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+.phead{padding:18px 20px 12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.phead h2{margin:6px 0 0;font-size:22px}
+.close{background:#1a2941;border:0;color:#fff;width:34px;height:34px;border-radius:9px;font-size:18px;flex:none}
+.pbody{padding:18px 20px 24px;overflow-y:auto}
+.pbody p{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 12px}
+.pbody h3{font-size:14px;margin:18px 0 10px}
+.pbody label{display:block;color:var(--muted);font-size:12px;margin-top:6px}
+.pbody input,.pbody select{background:#091323;border:1px solid var(--border);color:#fff;border-radius:8px;padding:10px;width:100%;margin:6px 0 12px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
+.stat{background:#0c1628;border:1px solid var(--border);border-radius:10px;padding:12px}
+.stat span{font-size:11px;color:var(--muted)}
+.stat strong{display:block;font-size:24px;color:var(--cyan);margin-top:4px}
+.result{background:#122b32;border:1px solid #23584f;padding:12px;border-radius:9px;color:#a7f4d6;font-size:13px;line-height:1.55;margin-top:12px}
+.result.warn{background:#392c1c;border-color:#6d4e28;color:#ffce8d}
+.result.error{background:#3c202b;border-color:#6e3042;color:#ffb2c0}
+.notice{padding:11px 13px;background:#13253a;border-left:3px solid var(--cyan);border-radius:7px;color:#c8d7ef;font-size:12px;margin:14px 0 0;line-height:1.5}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:72px 1fr 38px;align-items:center;gap:10px;font-size:12px;color:#c0cce0}
+.bar div{height:9px;background:#26334a;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--blue));border-radius:9px}
+.bar b{text-align:right;color:#fff;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--border)}
+th{color:var(--cyan);font-weight:700;background:#16243b}
+td{color:#c0cce0}
+.tablewrap{border:1px solid var(--border);border-radius:10px;overflow:auto}
+.ok{color:var(--green)}.bad{color:#ff9aa9}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seg button{background:#1a2941;border:1px solid var(--border);color:#cfe0ff;border-radius:8px;padding:10px 4px;font-size:12px}
+.seg button[aria-pressed="true"]{background:var(--cyan);color:#07121e;font-weight:700}
+.group{margin-bottom:14px}
+.group h4{font-size:11px;letter-spacing:2px;color:var(--cyan);margin:0 0 8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:11px;background:#13233a;color:#cfe0ff;border-radius:6px;padding:5px 8px}
+.list{margin:0;padding:0;list-style:none}
+.list li{padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;color:#c0cce0;line-height:1.5}
+.list li b{color:#fff;display:block}
+.toast{position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#153b43;border:1px solid #2b837c;padding:11px 16px;border-radius:10px;z-index:60;display:none;color:#d7fff3;font-size:13px;max-width:calc(100vw - 40px);text-align:center}
+.joy{position:fixed;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:rgba(15,26,46,.55);border:1px solid rgba(255,255,255,.18);z-index:30;display:none;touch-action:none}
+.joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(67,229,245,.8)}
+body.walking.touch .joy{display:block}
+body.touch .help{display:none!important}
+.loading{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;gap:14px;transition:opacity .5s}
+.loading .brand{font-size:28px}
+.loading p{color:var(--muted);font-size:13px;margin:0}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid #1c2b44;border-top-color:var(--cyan);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:700px){
+.topbar{padding:8px 12px}
+.brand small,.chips .chip.clock,.chips .chip.live,#attChip{display:none}
+.intro{left:10px;right:10px;bottom:10px;max-width:none;padding:18px}
+.intro h1{font-size:24px}
+.minimap{right:10px;bottom:10px}
+.minimap canvas{width:150px;height:107px}
+.panel{top:auto;left:0;right:0;bottom:0;width:100%;max-height:72vh;border-radius:16px 16px 0 0}
+.prompt{bottom:160px}
+.exit{top:70px;right:10px}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage" aria-label="Interactive 3D model of the SYNCLASS school"></div>
+
+<div class="loading" id="loading"><div class="brand">SYN<span>CLASS</span></div><div class="spin" aria-hidden="true"></div><p>Constructing the intelligent school...</p></div>
+
+<header class="topbar glass">
+ <div class="brand">SYN<span>CLASS</span><small>3D CAMPUS</small></div>
+ <div class="chips">
+  <span class="chip loc" id="locChip">Campus overview</span>
+  <span class="chip" id="attChip">Attendance 4/5</span>
+  <span class="chip live">● SYSTEM ONLINE</span>
+  <span class="chip clock" id="clock"></span>
+ </div>
+</header>
+
+<section class="intro glass" aria-labelledby="introTitle">
+ <div class="eyebrow">THE INTELLIGENT SCHOOL NETWORK</div>
+ <h1 id="introTitle">ONE SCHOOL.<br><span>WALK RIGHT IN.</span></h1>
+ <p>Explore a 3D model of the SYNCLASS campus. Enter through the RFID gate, then visit the smart classroom, library, data science lab and principal&apos;s office. Every glowing marker is a working SYNCLASS feature.</p>
+ <div class="row">
+  <button class="btn" id="enterBtn">Enter the school →</button>
+  <button class="btn outline" id="xrayBtn" aria-pressed="false">X-ray roof</button>
+ </div>
+ <div class="hint">Drag to orbit · Scroll to zoom · Click any glowing marker to jump straight to it.</div>
+</section>
+
+<div class="walkhud">
+ <div class="crosshair" aria-hidden="true"></div>
+ <div class="help glass"><b>CONTROLS</b><br><kbd>W A S D</kbd> / arrows move · <kbd>Shift</kbd> run<br>Drag the mouse to look around<br><kbd>E</kbd> or click a marker to interact · <kbd>Esc</kbd> close</div>
+ <div class="minimap glass"><canvas id="minimap" width="420" height="300" aria-label="Minimap showing your position"></canvas></div>
+ <button class="btn dark sm exit" id="exitBtn">← Exit to campus view</button>
+</div>
+<div class="joy" id="joy" aria-hidden="true"><i id="knob"></i></div>
+
+<div class="prompt glass" id="prompt" role="status">
+ <div><span id="promptName">Feature</span><small id="promptSub">Press E to interact</small></div>
+ <button class="btn sm" id="promptBtn">Open</button>
+</div>
+
+<aside class="panel glass" id="panel" role="dialog" aria-labelledby="panelTitle">
+ <div class="phead"><div><div class="eyebrow" id="panelEyebrow">FEATURE</div><h2 id="panelTitle">Title</h2></div><button class="close" id="closeBtn" aria-label="Close panel">×</button></div>
+ <div class="pbody" id="panelBody"></div>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const $=s=>document.querySelector(s);
+const isTouch=matchMedia('(pointer: coarse)').matches;
+if(isTouch)document.body.classList.add('touch');
+
+/* ---------------- DATA ---------------- */
+const students=[
+{name:"Aarav Sharma",cls:"8A",score:86,attendance:96,homework:90,status:"Present"},
+{name:"Meera Kapoor",cls:"8A",score:92,attendance:98,homework:95,status:"Present"},
+{name:"Kabir Mehta",cls:"8B",score:74,attendance:88,homework:72,status:"Present"},
+{name:"Anaya Singh",cls:"8B",score:81,attendance:93,homework:85,status:"Present"},
+{name:"Ishaan Verma",cls:"8A",score:68,attendance:80,homework:65,status:"Absent"}
+];
+const groups=[
+{title:"01 · SMART CLASSROOM",items:["Smart Classroom","Smart Desks","Smart Notebooks","Smartboards","Smart Lockers","RFID Student Cards"]},
+{title:"02 · STUDENT DEVELOPMENT",items:["Digital Attendance","Timetable System","Homework Tracker","Test Analytics","Achievement Dashboard","Progress Tracker"]},
+{title:"03 · LEARNING & ACTIVITIES",items:["Participation Monitor","Project Tracker","Sports Records","Library System","Transport Tracker","Canteen System"]},
+{title:"04 · SMART INFRASTRUCTURE",items:["Energy Monitor","Smart Lighting","Air Quality Monitor","Water Monitor","Safety Alerts","Maintenance Tracker"]},
+{title:"05 · CONNECTED MANAGEMENT",items:["Visitor Management","Teacher Dashboard","Parent Dashboard","Principal Dashboard","Data Science Lab","Central Network"]}
+];
+const studentOptions=()=>students.map((s,i)=>`<option value="${i}">${s.name}</option>`).join('');
+function updateAttendanceChip(){
+ const p=students.filter(s=>s.status==='Present').length;
+ $('#attChip').textContent=`Attendance ${p}/${students.length} · ${Math.round(p/students.length*100)}%`;
+}
+updateAttendanceChip();
+function updateClock(){$('#clock').textContent=new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});}
+updateClock();setInterval(updateClock,30000);
+function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2800);}
+
+/* ---------------- RENDERER / SCENE ---------------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+$('#stage').appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#a8d8ff');
+scene.fog=new THREE.Fog('#c4e6ff',90,240);
+
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,600);
+const ORBIT_POS=new THREE.Vector3(46,36,58);
+camera.position.copy(ORBIT_POS);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,2,4);
+controls.enableDamping=true;
+controls.maxPolarAngle=1.42;
+controls.minDistance=12;
+controls.maxDistance=150;
+
+scene.add(new THREE.HemisphereLight('#e4f3ff','#5d7b4c',1.15));
+scene.add(new THREE.AmbientLight('#ffffff',0.35));
+const sun=new THREE.DirectionalLight('#fff3df',2.5);
+sun.position.set(40,65,35);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,far:220});
+sun.shadow.bias=-0.0004;
+scene.add(sun);
+
+/* ---------------- HELPERS ---------------- */
+const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.8,metalness:.04,...o});
+const mat={
+ wallIn:M('#e8edf4'),facade:M('#f3eee4'),accent:M('#1fb7c9',{roughness:.4}),plinth:M('#2a3a52'),
+ dark:M('#1b2638',{roughness:.5}),wood:M('#c49465'),woodDark:M('#7a5434'),metal:M('#a3afc0',{metalness:.6,roughness:.35}),
+ white:M('#f7f9fc'),chair:M('#2f4b7c'),lockerBody:M('#24395c'),
+ glass:new THREE.MeshStandardMaterial({color:'#9fe3ff',transparent:true,opacity:.3,roughness:.1,metalness:.2}),
+ window:M('#7cc4ea',{roughness:.15,metalness:.35,emissive:'#123d55'}),plant:M('#3f9a4d'),pot:M('#d9cbb5'),trunk:M('#7a5434'),leaf:M('#4f9c47'),leaf2:M('#3d8a3d')
+};
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+const colliders=[];
+function box(w,h,d,material,x,y,z,{cast=true,receive=true,collide=false,parent=scene}={}){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=receive;parent.add(m);
+ if(collide)colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
+ return m;
+}
+function plane(w,h,material,x,y,z,ry=0){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);return m;}
+function fitFont(g,text,weight,size,maxW){let s=size;do{g.font=`${weight} ${s}px Arial`;s-=4;}while(g.measureText(text).width>maxW&&s>12);}
+function sign(title,sub,w,h,x,y,z,ry=0,{bg='#0d1830',fg='#43e5f5',sc='#cfe0ff'}={}){
+ const t=tex(Math.round(w/h*256),256,(g,W,Hh)=>{
+  g.fillStyle=bg;g.fillRect(0,0,W,Hh);g.fillStyle=fg;g.fillRect(0,Hh-12,W,12);
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle=fg;
+  fitFont(g,title,900,sub?100:130,W*.9);g.fillText(title,W/2,sub?Hh*.38:Hh*.47);
+  if(sub){g.fillStyle=sc;fitFont(g,sub,600,50,W*.9);g.fillText(sub,W/2,Hh*.75);}
+ });
+ return plane(w,h,new THREE.MeshBasicMaterial({map:t,toneMapped:false}),x,y,z,ry);
+}
+function floorMat(kind,w,d){
+ const t=tex(512,512,(g,W)=>{
+  if(kind==='tile'){g.fillStyle='#d9dee6';g.fillRect(0,0,W,W);g.strokeStyle='#b7c0cd';g.lineWidth=4;for(let i=0;i<=4;i++){const p=i*W/4;g.beginPath();g.moveTo(p,0);g.lineTo(p,W);g.moveTo(0,p);g.lineTo(W,p);g.stroke();}}
+  else if(kind==='wood'){for(let i=0;i<8;i++){g.fillStyle=['#b98757','#c49465','#ad7c4e','#c99a6b'][i%4];g.fillRect(0,i*64,W,64);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,i*64,W,3);g.fillRect((i*137)%W,i*64,3,64);}}
+  else if(kind==='carpet'){g.fillStyle='#3b4f7a';g.fillRect(0,0,W,W);for(let i=0;i<1600;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.06})`;g.fillRect(Math.random()*W,Math.random()*W,3,3);}}
+  else if(kind==='lab'){g.fillStyle='#cfd6e2';g.fillRect(0,0,W,W);g.fillStyle='#bcc6d6';g.fillRect(0,0,W/2,W/2);g.fillRect(W/2,W/2,W/2,W/2);}
+  else if(kind==='paving'){g.fillStyle='#c9c2b5';g.fillRect(0,0,W,W);g.strokeStyle='#a9a296';g.lineWidth=5;for(let i=0;i<=4;i++){const p=i*W/4;g.beginPath();g.moveTo(p,0);g.lineTo(p,W);g.moveTo(0,p);g.lineTo(W,p);g.stroke();}}
+ });
+ t.wrapS=t.wrapT=THREE.RepeatWrapping;const size=kind==='wood'?3:kind==='carpet'?6:4;t.repeat.set(w/size,d/size);
+ return M('#ffffff',{map:t,roughness:kind==='tile'||kind==='lab'?.45:.85});
+}
+function floor(x1,z1,x2,z2,kind,y=0.02){const w=x2-x1,d=z2-z1;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),floorMat(kind,w,d));m.rotation.x=-Math.PI/2;m.position.set((x1+x2)/2,y,(z1+z2)/2);m.receiveShadow=true;scene.add(m);return m;}
+
+/* ---------------- GROUND & GROUNDS ---------------- */
+const grassTex=tex(256,256,(g,W)=>{g.fillStyle='#6aa553';g.fillRect(0,0,W,W);for(let i=0;i<900;i++){g.fillStyle=Math.random()>.5?'rgba(40,90,30,.25)':'rgba(170,220,120,.18)';g.fillRect(Math.random()*W,Math.random()*W,2,4);}});
+grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(90,90);
+grassTex.repeat.set(270,270);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1500,1500),M('#ffffff',{map:grassTex}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+floor(-8,15,8,27,'paving',0.03);
+floor(-2.2,27,2.2,40,'paving',0.03);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(260,9),M('#3a3f48',{roughness:.95}));road.rotation.x=-Math.PI/2;road.position.set(0,0.035,44.5);road.receiveShadow=true;scene.add(road);
+for(let x=-120;x<120;x+=6)box(3,0.01,0.25,mat.white,x,0.045,44.5,{cast:false});
+
+/* ---------------- BUILDING SHELL ---------------- */
+const H=4,T=0.3,DOOR_H=2.8;
+function wall(axis,fixed,a,b,doors=[],material=mat.wallIn,doorH=DOOR_H){
+ const cuts=doors.map(([c,w])=>[c-w/2,c+w/2]).sort((p,q)=>p[0]-q[0]);
+ let cur=a;const segs=[];
+ for(const [s,e] of cuts){if(s>cur)segs.push([cur,s,0,H]);segs.push([s,e,doorH,H]);cur=e;}
+ if(cur<b)segs.push([cur,b,0,H]);
+ for(const [s,e,y0,y1] of segs){const len=e-s,mid=(s+e)/2,h=y1-y0;
+  if(axis==='x')box(len,h,T,material,mid,y0+h/2,fixed,{collide:y0===0});
+  else box(T,h,len,material,fixed,y0+h/2,mid,{collide:y0===0});}
+}
+wall('x',15,-20.15,20.15,[[0,4]],mat.facade,3.2);
+wall('x',-15,-20.15,20.15,[],mat.facade);
+wall('z',-20,-15,15,[],mat.facade);
+wall('z',20,-15,15,[],mat.facade);
+wall('z',-3,-15,15,[[7.5,2.2],[-7.5,2.2]]);
+wall('z',3,-15,15,[[7.5,2.2],[-7.5,2.2]]);
+wall('x',0,-20,-3);
+wall('x',0,3,20);
+
+// facade details
+box(40.9,0.35,0.06,mat.accent,0,3.55,15.19,{cast:false});
+box(40.9,0.35,0.06,mat.accent,0,3.55,-15.19,{cast:false});
+box(0.06,0.35,30.9,mat.accent,-20.19,3.55,0,{cast:false});
+box(0.06,0.35,30.9,mat.accent,20.19,3.55,0,{cast:false});
+box(40.9,0.3,0.08,mat.plinth,-0,0.15,15.2,{cast:false});
+box(40.9,0.3,0.08,mat.plinth,0,0.15,-15.2,{cast:false});
+box(0.08,0.3,30.9,mat.plinth,-20.2,0.15,0,{cast:false});
+box(0.08,0.3,30.9,mat.plinth,20.2,0.15,0,{cast:false});
+// roof (top face dark, underside acts as ceiling)
+const roofSide=M('#d7d0c3'),roofTop=M('#5d6b7e',{roughness:.9}),ceiling=M('#f4f6fa',{emissive:'#c9ced8',emissiveIntensity:0.45});
+const roof=new THREE.Mesh(new THREE.BoxGeometry(41.4,0.45,31.4),[roofSide,roofSide,roofTop,ceiling,roofSide,roofSide]);
+roof.position.set(0,4.22,0);roof.castShadow=true;roof.receiveShadow=true;scene.add(roof);
+const roofExtras=new THREE.Group();scene.add(roofExtras);
+box(41.6,0.5,0.25,roofSide,0,4.6,15.6,{parent:roofExtras});
+box(41.6,0.5,0.25,roofSide,0,4.6,-15.6,{parent:roofExtras});
+box(0.25,0.5,31.4,roofSide,-20.7,4.6,0,{parent:roofExtras});
+box(0.25,0.5,31.4,roofSide,20.7,4.6,0,{parent:roofExtras});
+[[-12,-6],[10,6],[14,-8]].forEach(([x,z])=>{box(2.2,1,1.6,mat.metal,x,4.95,z,{parent:roofExtras});});
+const solarMat=M('#1d3a6b',{metalness:.5,roughness:.25});
+for(let i=0;i<5;i++)for(let j=0;j<2;j++){const p=box(2.6,0.08,1.5,solarMat,-15+i*3,4.75,-11+j*2.2,{parent:roofExtras});p.rotation.x=-0.25;}
+
+// windows
+const winPos={w:[-11,-4,4,11],e:[-11,-4,4,11],s:[-15,-9,9,15],n:[-15,-9,9,15]};
+function windowPane(x,z,ry){const f=plane(3.3,1.9,mat.plinth,x,2.05,z,ry);const g=plane(3,1.6,mat.window,x,2.05,z,ry);g.translateZ(0.01);}
+winPos.w.forEach(z=>windowPane(-20.16,z,-Math.PI/2));
+winPos.e.forEach(z=>windowPane(20.16,z,Math.PI/2));
+winPos.s.forEach(x=>windowPane(x,15.16,0));
+winPos.n.forEach(x=>windowPane(x,-15.16,Math.PI));
+const dayMat=new THREE.MeshBasicMaterial({color:'#d6f1ff'});
+winPos.w.forEach(z=>plane(3,1.6,dayMat,-19.84,2.05,z,Math.PI/2));
+winPos.e.forEach(z=>plane(3,1.6,dayMat,19.84,2.05,z,-Math.PI/2));
+winPos.s.forEach(x=>plane(3,1.6,dayMat,x,2.05,14.84,Math.PI));
+winPos.n.forEach(x=>plane(3,1.6,dayMat,x,2.05,-14.84,0));
+
+// entrance canopy & sign
+box(9,0.3,3.4,mat.accent,0,3.45,16.8);
+box(0.35,3.3,0.35,mat.metal,-4.1,1.65,18.2,{collide:true});
+box(0.35,3.3,0.35,mat.metal,4.1,1.65,18.2,{collide:true});
+box(14,1.6,0.3,mat.dark,0,5.4,15.4);
+sign('SYNCLASS','THE INTELLIGENT SCHOOL NETWORK',13.6,1.4,0,5.4,15.56,0);
+sign('WELCOME · ENTER HERE',null,8.6,0.45,0,3.12,18.52,0,{fg:'#ffffff'});
+
+// floors
+floor(-3,-15,3,15,'tile');
+floor(-20,0,-3,15,'wood');
+floor(-20,-15,-3,0,'carpet');
+floor(3,0,20,15,'lab');
+floor(3,-15,20,0,'wood');
+
+// room signs above doors
+sign('SMART CLASSROOM 8A','Smartboard · Smart desks · Air quality',3.2,0.7,-2.83,3.35,7.5,Math.PI/2);
+sign('LIBRARY','Smart book tracking',3.2,0.7,-2.83,3.35,-7.5,Math.PI/2);
+sign('DATA SCIENCE LAB','Analytics · Records · Central network',3.2,0.7,2.83,3.35,7.5,-Math.PI/2);
+sign("PRINCIPAL'S OFFICE",'School-wide overview',3.2,0.7,2.83,3.35,-7.5,-Math.PI/2);
+
+/* ---------------- LIGHTS ---------------- */
+function ceilingPanel(x,z,w=2,d=0.6){const m=new THREE.MeshStandardMaterial({color:'#ffffff',emissive:'#fff7e6',emissiveIntensity:1.4});box(w,0.05,d,m,x,3.97,z,{cast:false,receive:false});return m;}
+function roomLight(x,z,intensity=26){const l=new THREE.PointLight('#fff1dc',intensity,24,1.1);l.position.set(x,3.5,z);scene.add(l);return l;}
+const classLights=[roomLight(-11.5,7.5,30)];
+const classPanels=[[-15,4],[-15,11],[-8,4],[-8,11]].map(([x,z])=>ceilingPanel(x,z));
+roomLight(-11.5,-7.5);roomLight(11.5,7.5);roomLight(11.5,-7.5);roomLight(0,7,18);roomLight(0,-7,18);
+[[-15,-4],[-15,-11],[-8,-4],[-8,-11],[15,4],[15,11],[8,4],[8,11],[15,-4],[15,-11],[8,-4],[8,-11]].forEach(([x,z])=>ceilingPanel(x,z));
+for(let z=-12;z<=12;z+=4)ceilingPanel(0,z,0.6,2);
+
+/* ---------------- CANVAS SCREENS ---------------- */
+function screenMat(draw,w=1024,h=576){return new THREE.MeshBasicMaterial({map:tex(w,h,draw),toneMapped:false});}
+function panelBg(g,W,Hh,title){g.fillStyle='#0a1426';g.fillRect(0,0,W,Hh);g.fillStyle='#43e5f5';g.font='700 26px Arial';g.fillText('SYNCLASS',30,46);g.fillStyle='#ffffff';g.font='800 40px Arial';g.fillText(title,30,100);}
+const smartboardMat=screenMat((g)=>{
+ panelBg(g,1024,576,'Weekly attendance · Class 8A');
+ const d=[92,95,91,96,94],l=['Mon','Tue','Wed','Thu','Fri'];
+ d.forEach((v,i)=>{const x=50+i*95,bh=(v-80)*20;g.fillStyle=i===3?'#45e3a4':'#43e5f5';g.fillRect(x,500-bh,60,bh);g.fillStyle='#99a9c4';g.font='22px Arial';g.fillText(l[i],x+8,535);g.fillStyle='#fff';g.fillText(v+'%',x+6,490-bh);});
+ g.fillStyle='#fff';g.font='700 28px Arial';g.fillText('Subject performance',560,170);
+ [['Maths',78],['Science',86],['English',82],['ICT',91],['History',74]].forEach(([s,v],i)=>{const y=200+i*62;g.fillStyle='#99a9c4';g.font='22px Arial';g.fillText(s,560,y+22);g.fillStyle='#26334a';g.fillRect(680,y,300,26);g.fillStyle=['#43e5f5','#6485ff','#a77bff','#45e3a4','#ffbb67'][i];g.fillRect(680,y,300*v/100,26);});
+});
+const labScreenMat=screenMat((g)=>{
+ panelBg(g,1024,576,'Central Intelligence Dashboard');
+ [['Students','1,248'],['Attendance','94%'],['Avg score','82%'],['Components','30/30']].forEach(([a,b],i)=>{const x=30+i*245;g.fillStyle='#16243b';g.fillRect(x,130,225,110);g.fillStyle='#99a9c4';g.font='22px Arial';g.fillText(a,x+16,170);g.fillStyle='#43e5f5';g.font='800 44px Arial';g.fillText(b,x+16,222);});
+ g.strokeStyle='#a77bff';g.lineWidth=6;g.beginPath();[65,70,76,82,79,86,90].forEach((v,i)=>{const x=60+i*150,y=540-(v-55)*6;i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();
+ g.fillStyle='#99a9c4';g.font='22px Arial';g.fillText('Learning progress trend',60,290);
+});
+const principalMat=screenMat((g)=>{
+ panelBg(g,1024,576,'School operations');
+ [['Energy usage',65,'#ffbb67'],['Maintenance',80,'#45e3a4'],['Transport',90,'#43e5f5'],['Attendance',94,'#6485ff']].forEach(([s,v,c],i)=>{const y=160+i*95;g.fillStyle='#fff';g.font='26px Arial';g.fillText(s,40,y);g.fillStyle='#26334a';g.fillRect(40,y+18,800,26);g.fillStyle=c;g.fillRect(40,y+18,8*v,26);g.fillStyle='#fff';g.fillText(v+'%',860,y+40);});
+});
+const monitorMat=screenMat((g,W,Hh)=>{g.fillStyle='#0a1426';g.fillRect(0,0,W,Hh);for(let i=0;i<7;i++){g.fillStyle=['#43e5f5','#a77bff','#45e3a4','#6485ff'][i%4];g.fillRect(30+(i%3)*30,30+i*36,120+Math.random()*300,14);}},512,288);
+const kioskMat=screenMat((g,W)=>{g.fillStyle='#0a1426';g.fillRect(0,0,W,400);g.fillStyle='#43e5f5';g.font='800 64px Arial';g.textAlign='center';g.fillText('WELCOME',W/2,140);g.fillStyle='#fff';g.font='34px Arial';g.fillText('to SYNCLASS',W/2,200);g.fillStyle='#99a9c4';g.font='26px Arial';g.fillText('Campus guide',W/2,300);},512,400);
+
+/* ---------------- LOBBY: RFID GATE, KIOSK, LOCKERS ---------------- */
+box(0.25,1.1,0.5,mat.metal,-1.5,0.55,12.5,{collide:true});
+box(0.25,1.1,0.5,mat.metal,1.5,0.55,12.5,{collide:true});
+box(1.35,1.1,0.06,mat.glass,-2.33,0.55,12.5,{collide:true,cast:false});
+box(1.35,1.1,0.06,mat.glass,2.33,0.55,12.5,{collide:true,cast:false});
+const gateLightMat=new THREE.MeshBasicMaterial({color:'#ff6e83'});
+box(0.26,0.06,0.51,gateLightMat,-1.5,1.13,12.5,{cast:false});
+box(0.26,0.06,0.51,gateLightMat,1.5,1.13,12.5,{cast:false});
+const gatePivot=new THREE.Group();gatePivot.position.set(-1.38,0.95,12.5);scene.add(gatePivot);
+const barMat=M('#ff6e83',{emissive:'#5a1020'});
+box(2.76,0.09,0.09,barMat,1.38,0,0,{parent:gatePivot});
+let gateOpen=false;
+colliders.push({minX:-1.38,maxX:1.38,minZ:12.42,maxZ:12.58,enabled:()=>!gateOpen});
+sign('SCAN RFID CARD TO ENTER',null,3,0.36,0,2.75,12.62,0,{fg:'#ffbb67'});
+box(0.06,1.4,0.06,mat.metal,-1.3,2.05,12.6);box(0.06,1.4,0.06,mat.metal,1.3,2.05,12.6);
+box(0.6,1.3,0.4,mat.dark,2.3,0.65,9.5,{collide:true});
+plane(0.5,0.4,kioskMat,2.3,1.1,9.71,0);
+const lockers=[];
+for(let i=0;i<10;i++){const z=1+i*0.44+0.22;
+ box(0.45,2,0.42,mat.lockerBody,-2.62,1,z);
+ const pivot=new THREE.Group();pivot.position.set(-2.38,1,z-0.21);scene.add(pivot);
+ box(0.03,1.9,0.42,M(i%2?'#2fb6c9':'#4b6bd6',{roughness:.5}),0,0,0.21,{parent:pivot});
+ box(0.04,0.18,0.03,mat.metal,0.02,0.1,0.36,{parent:pivot});
+ lockers.push({id:101+i,pivot,open:false});
+}
+colliders.push({minX:-2.85,maxX:-2.38,minZ:1,maxZ:5.4});
+sign('SMART LOCKERS',null,2,0.4,-2.83,2.4,3.2,Math.PI/2);
+sign('PRIVACY & SAFETY','Protect · Verify · Be fair · Be transparent',5,1.2,0,2.2,-14.83,0,{bg:'#13253a'});
+box(2.2,0.45,0.5,mat.wood,2.55,0.25,-3,{collide:true});
+box(2.2,0.45,0.5,mat.wood,2.55,0.25,3,{collide:true});
+
+/* ---------------- SMART CLASSROOM ---------------- */
+box(0.1,1.8,3.8,mat.dark,-19.8,1.9,7.5);
+plane(3.6,1.6,smartboardMat,-19.74,1.9,7.5,Math.PI/2);
+box(1.7,0.8,0.8,mat.woodDark,-17,0.4,4,{collide:true});
+const deskIndicators=[];
+const deskTopMat=M('#e9dccb'),nbMat=M('#ffffff');
+[-14.5,-12,-9.5,-7].forEach(x=>[4,7.5,11].forEach(z=>{
+ box(1,0.06,0.7,deskTopMat,x,0.75,z,{collide:true});
+ [[-.45,-.3],[.45,-.3],[-.45,.3],[.45,.3]].forEach(([a,b])=>box(0.05,0.72,0.05,mat.metal,x+a,0.36,z+b));
+ box(0.45,0.05,0.45,mat.chair,x+0.72,0.46,z);box(0.05,0.5,0.45,mat.chair,x+0.95,0.75,z);
+ box(0.04,0.44,0.04,mat.metal,x+0.72,0.22,z);
+ const ind=new THREE.MeshBasicMaterial({color:'#45e3a4'});box(0.12,0.04,0.12,ind,x-0.36,0.8,z+0.24,{cast:false});
+ box(0.32,0.02,0.24,nbMat,x-0.05,0.79,z,{cast:false});
+ deskIndicators.push(ind);
+}));
+box(0.06,0.3,0.2,mat.white,-3.18,1.3,9.8);
+const airMat=new THREE.MeshBasicMaterial({color:'#45e3a4'});
+box(0.5,0.35,0.08,mat.dark,-12,2.2,0.2);
+box(0.36,0.2,0.02,airMat,-12,2.2,0.25,{cast:false});
+sign('CLASS 8A',null,1.6,0.4,-19.74,3.15,7.5,Math.PI/2);
+
+/* ---------------- LIBRARY ---------------- */
+const bookColors=['#c0392b','#2e86de','#27ae60','#f39c12','#8e44ad','#16a085','#d35400','#2c3e50','#e84393'].map(c=>new THREE.Color(c));
+const books=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),M('#ffffff',{roughness:.7}),1600);
+let bi=0;const dummy=new THREE.Object3D();
+function shelf(cx,cz,len,alongZ=false){
+ box(alongZ?0.6:len,2.2,alongZ?len:0.6,mat.woodDark,cx,1.1,cz,{collide:true});
+ [0.2,0.75,1.3,1.85].forEach(y=>{for(const side of [-1,1]){let p=-len/2+0.1;while(p<len/2-0.15&&bi<1600){const bw=0.07+Math.random()*0.07,bh=0.34+Math.random()*0.14;
+   dummy.position.set(alongZ?cx+side*0.32:cx+p+bw/2,y+bh/2,alongZ?cz+p+bw/2:cz+side*0.32);dummy.scale.set(alongZ?0.06:bw,bh,alongZ?bw:0.06);dummy.updateMatrix();
+   books.setMatrixAt(bi,dummy.matrix);books.setColorAt(bi,bookColors[(Math.random()*bookColors.length)|0]);bi++;p+=bw+0.01;}}});
+}
+shelf(-14,-12,8);shelf(-14,-9,8);shelf(-19.3,-5,5,true);
+/* ---- principal shelf added below before count set ---- */
+box(3,0.08,1.4,mat.wood,-7.5,0.78,-5,{collide:true});
+[[-1.4,-.6],[1.4,-.6],[-1.4,.6],[1.4,.6]].forEach(([a,b])=>box(0.07,0.76,0.07,mat.woodDark,-7.5+a,0.38,-5+b));
+[-8.5,-7.5,-6.5].forEach(x=>{box(0.45,0.05,0.45,mat.chair,x,0.46,-6.1);box(0.45,0.5,0.05,mat.chair,x,0.75,-6.35);});
+const featuredBooks={'Science Explorer':box(0.3,0.06,0.42,M('#2e86de'),-8.4,0.85,-5),'Mathematics Today':box(0.3,0.06,0.42,M('#c0392b'),-7.5,0.85,-5),'World History':box(0.3,0.06,0.42,M('#27ae60'),-6.6,0.85,-5)};
+box(2.6,1,0.8,mat.woodDark,-5.5,0.5,-12.8,{collide:true});
+box(0.5,0.35,0.04,mat.dark,-5.5,1.2,-12.7);
+sign('READING ZONE',null,2.4,0.45,-7.5,2.9,-14.83,0,{bg:'#13253a'});
+
+/* ---------------- DATA SCIENCE LAB ---------------- */
+[8,12,16].forEach(x=>[4.5,10.5].forEach(z=>{
+ box(2.4,0.06,1,mat.white,x,0.75,z,{collide:true});
+ box(2.3,0.7,0.04,mat.dark,x,0.37,z-0.45);
+ [-0.6,0.6].forEach(o=>{box(0.62,0.4,0.04,mat.dark,x+o,1.1,z-0.3);plane(0.56,0.34,monitorMat,x+o,1.1,z-0.277,0);box(0.05,0.25,0.05,mat.metal,x+o,0.88,z-0.3);
+  box(0.45,0.05,0.45,mat.chair,x+o,0.46,z+0.75);box(0.45,0.5,0.05,mat.chair,x+o,0.75,z+0.98);});
+}));
+box(0.1,2.2,4.4,mat.dark,19.8,2.1,7.5);
+plane(4.2,2,labScreenMat,19.74,2.1,7.5,-Math.PI/2);
+box(0.9,2.2,0.9,mat.dark,18.7,1.1,1.2,{collide:true});
+box(0.9,2.2,0.9,mat.dark,17.7,1.1,1.2,{collide:true});
+const ledMats=[];
+for(const rx of [18.7,17.7])for(let r=0;r<10;r++)for(let c=0;c<3;c++){const m=new THREE.MeshBasicMaterial({color:'#45e3a4'});ledMats.push(m);box(0.08,0.04,0.02,m,rx-0.25+c*0.25,0.4+r*0.17,1.66,{cast:false});}
+sign('CENTRAL NETWORK',null,2,0.4,18.2,2.5,1.66,0);
+
+/* ---------------- PRINCIPAL'S OFFICE ---------------- */
+box(2.6,0.8,1.2,mat.woodDark,14,0.4,-7.5,{collide:true});
+box(0.04,0.4,0.6,mat.dark,14.5,1.05,-7.5);
+box(0.55,0.06,0.55,M('#222b3a'),15.7,0.5,-7.5);box(0.08,0.7,0.55,M('#222b3a'),16,0.9,-7.5);
+[-8.3,-6.7].forEach(z=>{box(0.5,0.05,0.5,mat.chair,12,0.46,z);box(0.05,0.5,0.5,mat.chair,11.75,0.75,z);});
+box(0.1,2,3.8,mat.dark,19.8,2.1,-7.5);
+plane(3.6,1.8,principalMat,19.74,2.1,-7.5,-Math.PI/2);
+shelf(12,-14.4,5);
+books.count=bi;books.castShadow=true;books.instanceMatrix.needsUpdate=true;if(books.instanceColor)books.instanceColor.needsUpdate=true;scene.add(books);
+box(3,0.45,0.9,M('#3a5a8c'),8,0.25,-1.3,{collide:true});box(3,0.5,0.2,M('#3a5a8c'),8,0.7,-0.9);
+function plantAt(x,z){box(0.5,0.5,0.5,mat.pot,x,0.25,z,{collide:true});const s=new THREE.Mesh(new THREE.IcosahedronGeometry(0.5,1),mat.plant);s.position.set(x,0.95,z);s.castShadow=true;scene.add(s);}
+plantAt(18.9,-14);plantAt(18.9,-1);plantAt(-19.2,14.2);plantAt(-3.8,-14.2);
+sign('PRINCIPAL',null,1.6,0.4,14,2.9,-14.83,0);
+
+/* ---------------- OUTSIDE ---------------- */
+const field=new THREE.Mesh(new THREE.PlaneGeometry(24,26),M('#4f9a3f',{roughness:.95}));field.rotation.x=-Math.PI/2;field.position.set(40,0.04,0);field.receiveShadow=true;scene.add(field);
+const lineM=new THREE.MeshBasicMaterial({color:'#f4f8f2'});
+box(23,0.01,0.12,lineM,40,0.05,-12,{cast:false});box(23,0.01,0.12,lineM,40,0.05,12,{cast:false});box(0.12,0.01,24,lineM,40,0.05,0,{cast:false});
+box(0.12,0.01,24,lineM,28.5,0.05,0,{cast:false});box(0.12,0.01,24,lineM,51.5,0.05,0,{cast:false});
+const circle=new THREE.Mesh(new THREE.RingGeometry(3,3.15,48),lineM);circle.rotation.x=-Math.PI/2;circle.position.set(40,0.055,0);scene.add(circle);
+for(const gx of [28.6,51.4]){box(0.12,2.2,0.12,mat.white,gx,1.1,-3,{collide:true});box(0.12,2.2,0.12,mat.white,gx,1.1,3,{collide:true});box(0.12,0.12,6.1,mat.white,gx,2.2,0);}
+for(let i=0;i<4;i++)box(14,0.4,1,M(i%2?'#4b6bd6':'#2fb6c9'),40,0.2+i*0.4,-14.5-i*0.8,{collide:i===0});
+sign('SPORTS FIELD',null,4,0.7,40,3.2,-17.5,0);
+box(0.15,2.9,0.15,mat.metal,40,1.45,-17.65);
+const bus=new THREE.Group();bus.position.set(-16,0,42);scene.add(bus);
+box(9.5,2.6,2.6,M('#f4b400',{roughness:.5}),0,1.75,0,{parent:bus});
+box(8.6,0.8,2.64,M('#213044',{roughness:.2,metalness:.3}),-0.2,2.35,0,{parent:bus});
+box(0.1,1.2,2.2,M('#213044',{roughness:.2}),4.76,2.1,0,{parent:bus});
+for(const [wx,wz] of [[-3,1.3],[-3,-1.3],[3,1.3],[3,-1.3]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.35,20),M('#1b1f27'));w.rotation.x=Math.PI/2;w.position.set(wx,0.55,wz);w.castShadow=true;bus.add(w);}
+colliders.push({minX:-20.8,maxX:-11.2,minZ:40.7,maxZ:43.3});
+sign('SYNCLASS BUS 08',null,4,0.5,-16,1.25,40.68,Math.PI);
+sign('SYNCLASS BUS 08',null,4,0.5,-16,1.25,43.32,0);
+box(4,0.12,1.8,mat.accent,-16,2.6,38);box(0.12,2.6,0.12,mat.metal,-17.9,1.3,37.2,{collide:true});box(0.12,2.6,0.12,mat.metal,-14.1,1.3,37.2,{collide:true});box(3.8,1.4,0.05,mat.glass,-16,1.4,37.15,{cast:false});
+floor(-20,36,-12,40.2,'paving',0.03);
+sign('BUS BAY',null,2,0.45,-16,2.95,38.92,0);
+box(0.12,8,0.12,mat.metal,6.5,4,20,{collide:true});
+const flag=box(1.8,1.1,0.03,M('#43e5f5',{side:THREE.DoubleSide}),7.45,7.3,20);
+const trunkGeo=new THREE.CylinderGeometry(0.18,0.25,2,8),leafGeo=new THREE.IcosahedronGeometry(1.6,1);
+function tree(x,z,s=1){const t=new THREE.Mesh(trunkGeo,mat.trunk);t.position.set(x,1*s,z);t.scale.setScalar(s);t.castShadow=true;scene.add(t);
+ const l=new THREE.Mesh(leafGeo,Math.random()>.5?mat.leaf:mat.leaf2);l.position.set(x,2.8*s,z);l.scale.setScalar(s*(0.85+Math.random()*.3));l.castShadow=true;scene.add(l);
+ colliders.push({minX:x-0.3,maxX:x+0.3,minZ:z-0.3,maxZ:z+0.3});}
+[[-12,20],[-18,24],[-24,18],[-26,8],[-26,-4],[-26,-14],[-18,-22],[-8,-22],[2,-23],[12,-22],[22,-22],[12,22],[18,26],[24,20],[58,10],[58,-8],[-30,30],[30,30],[-40,-10],[-36,14],[60,24],[45,22],[34,22]].forEach(([x,z])=>tree(x,z,0.9+Math.random()*.4));
+box(5,0.8,0.8,mat.leaf2,-11,0.4,16.5,{collide:true});box(5,0.8,0.8,mat.leaf2,11,0.4,16.5,{collide:true});
+
+/* ---------------- HOTSPOTS ---------------- */
+const hotspots=[];
+const gemGeo=new THREE.OctahedronGeometry(0.2);
+const ringGeo=new THREE.RingGeometry(0.42,0.55,40);
+const hitGeo=new THREE.SphereGeometry(0.7,12,8);
+const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+function addHotspot(id,x,z,lookX,lookZ,eyebrow,name,render,color='#43e5f5'){
+ const gem=new THREE.Mesh(gemGeo,new THREE.MeshBasicMaterial({color,toneMapped:false}));gem.position.set(x,2.15,z);scene.add(gem);
+ const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.5,side:THREE.DoubleSide,toneMapped:false}));ring.rotation.x=-Math.PI/2;ring.position.set(x,0.06,z);scene.add(ring);
+ const hit=new THREE.Mesh(hitGeo,hitMat);hit.position.copy(gem.position);scene.add(hit);
+ const h={id,x,z,lookX,lookZ,eyebrow,name,render,gem,ring,hit,color};hit.userData.hotspot=h;hotspots.push(h);return h;
+}
+
+/* ---------------- PANEL CONTENT ---------------- */
+const lighting={mode:'auto'};
+function applyLighting(mode){
+ lighting.mode=mode;const f={auto:1,bright:1.7,dim:0.35,off:0}[mode];
+ classLights.forEach(l=>l.intensity=30*f);classPanels.forEach(m=>m.emissiveIntensity=1.4*f);
+}
+const bookState={};
+function bars(items){return `<div class="bars">${items.map(([l,v,c])=>`<div class="bar"><span>${l}</span><div><i style="width:${v}%;${c?`background:${c}`:''}"></i></div><b>${v}%</b></div>`).join('')}</div>`;}
+
+const renders={
+ overview(el){
+  const p=students.filter(s=>s.status==='Present').length;
+  el.innerHTML=`<p>Welcome to SYNCLASS — a connected school ecosystem bringing students, teachers, parents, infrastructure and data together. You are standing inside it.</p>
+  <div class="stats"><div class="stat"><span>Total students</span><strong>1,248</strong></div><div class="stat"><span>Today (demo roster)</span><strong>${Math.round(p/students.length*100)}%</strong></div><div class="stat"><span>Average test score</span><strong>82%</strong></div><div class="stat"><span>Smart components</span><strong>30/30</strong></div></div>
+  <h3>Where to go</h3><ul class="list">
+  <li><b>Smart Classroom 8A · left door, front</b>Smartboard analytics, smart desk sensors, lighting control and air quality.</li>
+  <li><b>Library · left door, back</b>Smart book issue and return tracking.</li>
+  <li><b>Data Science Lab · right door, front</b>Learning analyser, student records and the central network.</li>
+  <li><b>Principal&apos;s Office · right door, back</b>School-wide operations overview.</li>
+  <li><b>Outside</b>Sports field (east of the school) and the bus bay (by the road).</li></ul>
+  <div class="notice">Demonstration only. All names, records and figures are fictional, and sensors are simulations.</div>`;
+ },
+ rfid(el){
+  el.innerHTML=`<p>Every student carries an RFID identity card. Tap it at the gate to record attendance and lift the barrier.</p>
+  <label for="rfidSel">Select student</label><select id="rfidSel">${studentOptions()}</select>
+  <button class="btn" id="rfidGo">Scan RFID card</button>
+  <div class="result" id="rfidOut">${gateOpen?'Gate is open. You may enter.':'Scanner ready. Gate is locked.'}</div>
+  <div class="notice">The gate records arrival only. Teachers verify attendance in the Data Science Lab records.</div>`;
+  el.querySelector('#rfidGo').onclick=()=>{
+   const i=+el.querySelector('#rfidSel').value;students[i].status='Present';updateAttendanceChip();
+   gateOpen=true;gateLightMat.color.set('#45e3a4');barMat.color.set('#45e3a4');barMat.emissive.set('#0d4a33');
+   el.querySelector('#rfidOut').textContent=`✓ Card recognised: ${students[i].name} (${students[i].cls}). Marked present. Gate opened.`;
+   toast('RFID scan successful · gate open');
+  };
+ },
+ lockers(el){
+  const draw=()=>{el.querySelector('#lockList').innerHTML=lockers.map(l=>`<span style="${l.open?'background:#123227;color:#45e3a4':''}">${l.id} · ${l.open?'OPEN':'LOCKED'}</span>`).join('');};
+  el.innerHTML=`<p>Digital lockers unlock with the student&apos;s RFID card. Watch the locker doors swing open on the corridor wall.</p>
+  <label for="lockSel">Select locker</label><select id="lockSel">${lockers.map((l,i)=>`<option value="${i}">Locker ${l.id}</option>`).join('')}</select>
+  <button class="btn" id="lockGo">Unlock / lock</button><div class="result" id="lockOut">All lockers secured.</div><h3>Locker status</h3><div class="tags" id="lockList"></div>`;
+  draw();
+  el.querySelector('#lockGo').onclick=()=>{const l=lockers[+el.querySelector('#lockSel').value];l.open=!l.open;el.querySelector('#lockOut').textContent=`Locker ${l.id} is now ${l.open?'UNLOCKED':'LOCKED'}. Simulation only.`;draw();};
+ },
+ smartboard(el){
+  el.innerHTML=`<p>The classroom smartboard displays class analytics so teachers can spot trends at a glance.</p>
+  <h3>Weekly attendance</h3>${bars([['Mon',92],['Tue',95],['Wed',91],['Thu',96,'var(--green)'],['Fri',94]])}
+  <h3>Subject performance</h3>${bars([['Maths',78],['Science',86],['English',82],['ICT',91],['History',74]])}
+  <h3>Activity distribution</h3>${bars([['Projects',35,'var(--purple)'],['Sports',25,'var(--purple)'],['Clubs',20,'var(--purple)'],['Class',20,'var(--purple)']])}
+  <div class="notice">Charts use fictional demonstration data.</div>`;
+ },
+ desk(el){
+  el.innerHTML=`<p>Each desk has an occupancy sensor (the small light on the desk). Compare it with the teacher&apos;s roll call.</p>
+  <label for="deskSel">Desk</label><select id="deskSel">${deskIndicators.map((_,i)=>`<option value="${i}">Desk ${i+1}</option>`).join('')}</select>
+  <label for="deskOcc">Desk sensor</label><select id="deskOcc"><option value="occupied">Occupied</option><option value="empty">Empty</option></select>
+  <label for="deskRoll">Teacher roll call</label><select id="deskRoll"><option value="present">Present</option><option value="absent">Absent</option></select>
+  <button class="btn" id="deskGo">Analyse desk data</button><div class="result" id="deskOut">Waiting for sensor data.</div>
+  <div class="notice">A desk sensor cannot prove a student is bunking. Any mismatch must be checked by a teacher.</div>`;
+  el.querySelector('#deskGo').onclick=()=>{
+   const i=+el.querySelector('#deskSel').value,d=el.querySelector('#deskOcc').value,r=el.querySelector('#deskRoll').value;
+   const mismatch=(d==='empty'&&r==='present')||(d==='occupied'&&r==='absent');
+   deskIndicators[i].color.set(mismatch?'#ffbb67':d==='empty'?'#6b7a93':'#45e3a4');
+   const out=el.querySelector('#deskOut');out.className='result'+(mismatch?' warn':'');
+   out.textContent=mismatch?`Desk ${i+1}: mismatch detected (sensor ${d}, roll call ${r}). Desk light set to orange — a teacher should verify.`:`Desk ${i+1}: sensor and roll call are consistent.`;
+  };
+ },
+ lights(el){
+  el.innerHTML=`<p>Control the classroom lighting. The room lights change in real time.</p>
+  <div class="seg" role="group" aria-label="Lighting mode">${['auto','bright','dim','off'].map(m=>`<button data-m="${m}" aria-pressed="${lighting.mode===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
+  <div class="result" id="lightOut">Current mode: ${lighting.mode.toUpperCase()}</div>
+  <div class="notice">Smart lighting can reduce energy use when rooms are empty or daylight is strong.</div>`;
+  el.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{applyLighting(b.dataset.m);el.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));el.querySelector('#lightOut').textContent='Classroom lighting mode changed to: '+b.dataset.m.toUpperCase();});
+ },
+ air(el){
+  el.innerHTML=`<p>The wall-mounted monitor tracks classroom air quality. Its display changes colour with the reading.</p>
+  <button class="btn" id="airGo">Generate sample reading</button><div class="result" id="airOut">Waiting for reading.</div>`;
+  el.querySelector('#airGo').onclick=()=>{const v=Math.floor(Math.random()*70)+15;const q=v<35?'Good':v<65?'Moderate':'Needs attention';
+   airMat.color.set(v<35?'#45e3a4':v<65?'#ffbb67':'#ff6e83');const o=el.querySelector('#airOut');o.className='result'+(v>=65?' error':v>=35?' warn':'');
+   o.textContent=`Sample air quality index: ${v}. Category: ${q}. ${v>=65?'Suggest opening windows. ':''}Not a real sensor reading.`;};
+ },
+ library(el){
+  const draw=()=>{el.querySelector('#bookList').innerHTML=Object.keys(featuredBooks).map(b=>`<tr><td>${b}</td><td class="${bookState[b]?'bad':'ok'}">${bookState[b]?'Issued':'Available'}</td></tr>`).join('');};
+  el.innerHTML=`<p>Books are tagged and tracked. Issue one and watch it disappear from the reading table.</p>
+  <label for="bookSel">Book</label><select id="bookSel">${Object.keys(featuredBooks).map(b=>`<option>${b}</option>`).join('')}</select>
+  <button class="btn" id="bookGo">Issue / return book</button><div class="result" id="bookOut">Library system ready.</div>
+  <h3>Featured books</h3><div class="tablewrap"><table><thead><tr><th>Title</th><th>Status</th></tr></thead><tbody id="bookList"></tbody></table></div>`;
+  draw();
+  el.querySelector('#bookGo').onclick=()=>{const b=el.querySelector('#bookSel').value;bookState[b]=!bookState[b];featuredBooks[b].visible=!bookState[b];el.querySelector('#bookOut').textContent=`${b} is now marked as ${bookState[b]?'ISSUED':'RETURNED'}.`;draw();};
+ },
+ analyser(el){
+  el.innerHTML=`<p>A simple learning progress analyser. It combines three indicators to suggest where support may help.</p>
+  <label for="aScore">Test score (%)</label><input type="number" id="aScore" min="0" max="100" value="70">
+  <label for="aHw">Homework completion (%)</label><input type="number" id="aHw" min="0" max="100" value="80">
+  <label for="aAtt">Attendance (%)</label><input type="number" id="aAtt" min="0" max="100" value="90">
+  <button class="btn" id="aGo">Analyse indicators</button><div class="result" id="aOut">Enter sample values to begin.</div>
+  <h3>How SYNCLASS uses data</h3><div class="tags"><span>01 Collect</span><span>02 Clean</span><span>03 Analyse</span><span>04 Predict</span><span>05 Improve</span></div>
+  <div class="notice">This is a simple average, not a trained AI model or validated prediction.</div>`;
+  el.querySelector('#aGo').onclick=()=>{const v=['#aScore','#aHw','#aAtt'].map(s=>Number(el.querySelector(s).value));const o=el.querySelector('#aOut');
+   if(v.some(x=>!Number.isFinite(x)||x<0||x>100)){o.textContent='Please enter values between 0 and 100.';o.className='result error';return;}
+   const avg=v.reduce((a,b)=>a+b)/3;o.className='result'+(avg<65?' warn':'');
+   o.textContent=`Combined indicator: ${avg.toFixed(1)}/100. `+(avg>=85?'Strong indicators. Continue current learning habits.':avg>=65?'Developing indicators. Consistent practice and teacher feedback may help.':'A discussion with a teacher could help identify useful support.');};
+ },
+ records(el){
+  const draw=()=>{const q=el.querySelector('#rSearch').value.toLowerCase();
+   el.querySelector('#rBody').innerHTML=students.filter(s=>(s.name+' '+s.cls).toLowerCase().includes(q)).map(s=>`<tr><td>${s.name}</td><td>${s.cls}</td><td>${s.score}%</td><td>${s.homework}%</td><td class="${s.status==='Present'?'ok':'bad'}">${s.status}</td></tr>`).join('')||'<tr><td colspan="5">No matching records.</td></tr>';};
+  el.innerHTML=`<p>Illustrative student records with today&apos;s attendance from the RFID gate.</p>
+  <label for="rSearch">Search records</label><input id="rSearch" placeholder="Search by name or class...">
+  <div class="tablewrap"><table><thead><tr><th>Name</th><th>Class</th><th>Score</th><th>HW</th><th>Today</th></tr></thead><tbody id="rBody"></tbody></table></div>
+  <h3>Teacher verification</h3>
+  <label for="vSel">Student</label><select id="vSel">${studentOptions()}</select>
+  <label for="vStat">Verified status</label><select id="vStat"><option value="Present">Present</option><option value="Absent">Absent</option></select>
+  <button class="btn" id="vGo">Confirm record</button><div class="result" id="vOut">Awaiting teacher verification...</div>`;
+  el.querySelector('#rSearch').oninput=draw;draw();
+  el.querySelector('#vGo').onclick=()=>{const i=+el.querySelector('#vSel').value;students[i].status=el.querySelector('#vStat').value;updateAttendanceChip();draw();el.querySelector('#vOut').textContent=`Teacher verification recorded for ${students[i].name}: ${students[i].status}.`;toast('Attendance record verified');};
+ },
+ network(el){
+  el.innerHTML=`<p>The central network connects all 30 smart components across five categories. The blinking lights are data flowing between them.</p>
+  ${groups.map(g=>`<div class="group"><h4>${g.title}</h4><div class="tags">${g.items.map(i=>`<span>${i}</span>`).join('')}</div></div>`).join('')}`;
+ },
+ principal(el){
+  el.innerHTML=`<div class="stats"><div class="stat"><span>Total students</span><strong>1,248</strong></div><div class="stat"><span>Staff members</span><strong>86</strong></div><div class="stat"><span>Attendance</span><strong>94%</strong></div><div class="stat"><span>Infrastructure systems</span><strong>12</strong></div></div>
+  <h3>School operations</h3>${bars([['Energy',65,'var(--orange)'],['Maintenance',80,'var(--green)'],['Transport',90]])}
+  <h3>Leadership insights</h3><ul class="list"><li>Review school-wide performance trends.</li><li>Monitor infrastructure and maintenance.</li><li>Identify areas for improvement.</li><li>Support informed school planning.</li></ul>`;
+ },
+ privacy(el){
+  el.innerHTML=`<p>A smart school must also be a safe school.</p><ul class="list">
+  <li><b>Data protection</b>Student records are protected with secure access and permissions.</li>
+  <li><b>Teacher verification</b>Sensors never make disciplinary decisions — teachers do.</li>
+  <li><b>Fairness</b>Data helps students improve, not label or unfairly judge them.</li>
+  <li><b>Purposeful collection</b>Only information with a clear educational purpose is collected.</li>
+  <li><b>Transparency</b>Students and parents understand how information is used.</li>
+  <li><b>Human oversight</b>People stay responsible for important decisions.</li></ul>`;
+ },
+ transport(el){
+  const eta=4+Math.floor(Math.random()*9);
+  el.innerHTML=`<p>The transport tracker shows where the school bus is and when it will leave.</p>
+  <div class="stats"><div class="stat"><span>Bus</span><strong>08</strong></div><div class="stat"><span>Next departure</span><strong>${eta} min</strong></div></div>
+  <h3>Route stops</h3><ul class="list"><li><b>✓ Green Park</b>Departed 07:12</li><li><b>✓ Lake View</b>Departed 07:24</li><li><b>● SYNCLASS School</b>Arrived · 38 students on board</li><li><b>Sunrise Colony</b>Return trip 15:30</li></ul>
+  <div class="notice">Simulated transport data.</div>`;
+ },
+ sports(el){
+  el.innerHTML=`<p>Sports records track participation and achievements across teams.</p>
+  <div class="tablewrap"><table><thead><tr><th>Team</th><th>Played</th><th>Won</th><th>Players</th></tr></thead><tbody>
+  <tr><td>Football 8A</td><td>8</td><td>5</td><td>16</td></tr><tr><td>Football 8B</td><td>8</td><td>4</td><td>15</td></tr><tr><td>Athletics</td><td>5</td><td>3</td><td>22</td></tr><tr><td>Basketball</td><td>6</td><td>4</td><td>12</td></tr></tbody></table></div>
+  <h3>Participation</h3>${bars([['Class 8A',72,'var(--green)'],['Class 8B',64,'var(--green)']])}`;
+ }
+};
+
+addHotspot('overview',1.3,9.2,2.3,9.5,'ENTRANCE LOBBY','Welcome Kiosk',renders.overview);
+addHotspot('rfid',-2.2,13.7,0,12.5,'SMART ATTENDANCE','RFID Entry Gate',renders.rfid,'#ffbb67');
+addHotspot('lockers',-1.5,3.2,-2.6,3.2,'SMART CORRIDOR','Smart Lockers',renders.lockers);
+addHotspot('privacy',0,-12.8,0,-15,'RESPONSIBLE TECHNOLOGY','Privacy & Safety',renders.privacy,'#a77bff');
+addHotspot('smartboard',-17.6,9.9,-19.8,7.5,'SMART CLASSROOM 8A','Smartboard Analytics',renders.smartboard);
+addHotspot('desk',-8,9.25,-9.5,11,'SMART CLASSROOM 8A','Smart Desk Sensors',renders.desk);
+addHotspot('lights',-4.2,9.8,-3.2,9.8,'SMART INFRASTRUCTURE','Smart Lighting',renders.lights,'#ffbb67');
+addHotspot('air',-12,1.4,-12,0.2,'SMART INFRASTRUCTURE','Air Quality Monitor',renders.air,'#45e3a4');
+addHotspot('library',-7.5,-3.4,-7.5,-5,'LIBRARY','Library Book Tracker',renders.library);
+addHotspot('analyser',10,7.5,12,10.5,'DATA SCIENCE LAB','Learning Insights',renders.analyser);
+addHotspot('records',17.4,9.9,19.8,7.5,'DATA SCIENCE LAB','Student Records',renders.records);
+addHotspot('network',16.6,2.6,18.2,1.2,'DATA SCIENCE LAB','Central Network · 30 Components',renders.network,'#a77bff');
+addHotspot('principal',10.4,-7.5,14,-7.5,"PRINCIPAL'S OFFICE",'Principal Dashboard',renders.principal);
+addHotspot('transport',-16,38.9,-16,42,'TRANSPORT TRACKER','School Bus 08',renders.transport,'#ffbb67');
+addHotspot('sports',26.5,-2,40,0,'SPORTS RECORDS','Sports Field',renders.sports,'#45e3a4');
+
+/* ---------------- PANEL UI ---------------- */
+const keys={};
+let panelOpen=false;
+function openPanel(h){
+ panelOpen=true;Object.keys(keys).forEach(k=>keys[k]=false);
+ $('#panelEyebrow').textContent=h.eyebrow;$('#panelTitle').textContent=h.name;
+ h.render($('#panelBody'));$('#panelBody').scrollTop=0;
+ $('#panel').classList.add('show');$('#closeBtn').focus();
+}
+function closePanel(){panelOpen=false;$('#panel').classList.remove('show');renderer.domElement.focus();}
+$('#closeBtn').onclick=closePanel;
+
+/* ---------------- MODES ---------------- */
+let mode='orbit';const player={x:0,z:24};let yaw=0,pitch=0,bobT=0;
+let tween=null,xray=false,nearest=null,lastLoc='';
+function setXray(on){xray=on;roof.visible=!on;roofExtras.visible=!on;$('#xrayBtn').setAttribute('aria-pressed',on);$('#xrayBtn').textContent=on?'Show roof':'X-ray roof';}
+$('#xrayBtn').onclick=()=>setXray(!xray);
+function enterWalk(x=0,z=24,targetYaw=0,then){
+ setXray(false);controls.enabled=false;mode='tween';
+ tween={from:camera.position.clone(),to:new THREE.Vector3(x,1.65,z),fromQ:camera.quaternion.clone(),toQ:new THREE.Quaternion().setFromEuler(new THREE.Euler(0,targetYaw,0,'YXZ')),t:0,dur:1.6,
+  done:()=>{player.x=x;player.z=z;yaw=targetYaw;pitch=0;mode='walk';renderer.domElement.focus();then&&then();}};
+ document.body.classList.add('walking');
+}
+function exitWalk(){
+ closePanel();document.body.classList.remove('walking');mode='orbit';controls.enabled=true;
+ camera.position.copy(ORBIT_POS);controls.target.set(0,2,4);controls.update();
+ $('#locChip').textContent='Campus overview';lastLoc='';nearest=null;$('#prompt').classList.remove('show');
+}
+$('#enterBtn').onclick=()=>enterWalk(0,24,0,()=>toast('Walk to the RFID gate and scan your card to enter'));
+$('#exitBtn').onclick=exitWalk;
+function teleportTo(h){
+ const dx=h.x-h.lookX,dz=h.z-h.lookZ,len=Math.hypot(dx,dz)||1;
+ let px=h.x+dx/len*0.9,pz=h.z+dz/len*0.9;if(blocked(px,pz)){px=h.x;pz=h.z;}
+ enterWalk(px,pz,Math.atan2(-(h.lookX-px),-(h.lookZ-pz)),()=>openPanel(h));
+}
+
+/* ---------------- INPUT ---------------- */
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(panelOpen)closePanel();return;}
+ const tag=e.target.tagName;if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA'||(tag==='BUTTON'&&(e.code==='Space'||e.code==='Enter')))return;
+ if(mode!=='walk')return;
+ if(e.code==='KeyE'&&!panelOpen&&nearest){openPanel(nearest);return;}
+ if(panelOpen)return;
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+ keys[e.code]=true;
+});
+addEventListener('keyup',e=>{keys[e.code]=false;});
+addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));
+const cvs=renderer.domElement;cvs.tabIndex=0;
+let drag=null;
+cvs.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,id:e.pointerId};if(mode==='walk')cvs.setPointerCapture(e.pointerId);});
+cvs.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||mode!=='walk')return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+ const k=isTouch?0.006:0.0045;yaw-=dx*k;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*k*0.8));});
+const raycaster=new THREE.Raycaster();const ndc=new THREE.Vector2();
+cvs.addEventListener('pointerup',e=>{
+ if(!drag||drag.id!==e.pointerId)return;const moved=Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy);drag=null;
+ if(moved>6||panelOpen)return;
+ ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);raycaster.setFromCamera(ndc,camera);
+ const targets=hotspots.map(h=>h.hit);if(roof.visible)targets.push(roof);
+ const hit=raycaster.intersectObjects(targets,false)[0];
+ const h=hit?.object.userData.hotspot;
+ if(!h){if(mode==='orbit'&&hit?.object===roof)toast('Turn on X-ray roof to click markers inside');return;}
+ if(mode==='walk'){if(hit.distance<7)openPanel(h);else toast('Walk closer to interact');}
+ else if(mode==='orbit')teleportTo(h);
+});
+cvs.addEventListener('pointercancel',()=>drag=null);
+$('#promptBtn').onclick=()=>nearest&&openPanel(nearest);
+const joy={x:0,y:0};const joyEl=$('#joy'),knob=$('#knob');let joyId=null;
+function joyMove(e){const r=joyEl.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const max=r.width/2-20,l=Math.hypot(dx,dy);if(l>max){dx*=max/l;dy*=max/l;}
+ knob.style.transform=`translate(${dx}px,${dy}px)`;joy.x=dx/max;joy.y=-dy/max;}
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(e.pointerId);joyMove(e);e.stopPropagation();});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e);});
+const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.style.transform='';};
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+
+/* ---------------- MOVEMENT ---------------- */
+function blocked(x,z){const r=0.32;if(Math.abs(x)>95||Math.abs(z)>95)return true;
+ for(const c of colliders){if(c.enabled&&!c.enabled())continue;if(x>c.minX-r&&x<c.maxX+r&&z>c.minZ-r&&z<c.maxZ+r)return true;}return false;}
+function locate(x,z){
+ if(Math.abs(x)<=20&&Math.abs(z)<=15){if(x<-3)return z>0?'Smart Classroom 8A':'Library';if(x>3)return z>0?'Data Science Lab':"Principal's Office";return z>12.5?'Entrance Lobby':'Main Corridor';}
+ if(x>27&&x<53&&Math.abs(z)<14)return 'Sports Field';
+ if(x<-10&&x>-24&&z>34)return 'Bus Bay';
+ return 'School Grounds';
+}
+function updateWalk(dt){
+ let moving=false;
+ if(!panelOpen){
+  let f=0,s=0;
+  if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
+  if(keys.ArrowLeft||keys.KeyQ)yaw+=1.9*dt;if(keys.ArrowRight)yaw-=1.9*dt;
+  f+=joy.y;s+=joy.x;const len=Math.hypot(f,s);if(len>1){f/=len;s/=len;}
+  const sp=(keys.ShiftLeft||keys.ShiftRight)?7.5:4.2;
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  const dx=(fx*f+rx*s)*sp*dt,dz=(fz*f+rz*s)*sp*dt;
+  if(dx&&!blocked(player.x+dx,player.z))player.x+=dx;
+  if(dz&&!blocked(player.x,player.z+dz))player.z+=dz;
+  moving=len>0.05;
+ }
+ bobT+=moving?dt*9:0;
+ camera.position.set(player.x,1.65+(moving?Math.sin(bobT)*0.035:0),player.z);
+ camera.rotation.set(pitch,yaw,0,'YXZ');
+ let best=null,bd=2.6;for(const h of hotspots){const d=Math.hypot(h.x-player.x,h.z-player.z);if(d<bd){bd=d;best=h;}}
+ if(best!==nearest){nearest=best;const p=$('#prompt');if(best){$('#promptName').textContent=best.name;$('#promptSub').textContent=isTouch?'Tap Open to interact':'Press E or click the marker';p.classList.add('show');}else p.classList.remove('show');}
+ const loc=locate(player.x,player.z);if(loc!==lastLoc){lastLoc=loc;$('#locChip').textContent=loc;}
+ $('#prompt').classList.toggle('show',!!nearest&&!panelOpen);
+ drawMinimap();
+}
+
+/* ---------------- MINIMAP ---------------- */
+const mm=$('#minimap').getContext('2d');
+const MB={x0:-30,x1:56,z0:-22,z1:48};
+const mx=x=>(x-MB.x0)/(MB.x1-MB.x0)*420, mz=z=>(z-MB.z0)/(MB.z1-MB.z0)*300;
+function rect(x1,z1,x2,z2,fill){mm.fillStyle=fill;mm.fillRect(mx(x1),mz(z1),mx(x2)-mx(x1),mz(z2)-mz(z1));}
+function drawMinimap(){
+ mm.clearRect(0,0,420,300);rect(MB.x0,MB.z0,MB.x1,MB.z1,'#16301f');
+ rect(-130,40,130,49,'#2b2f37');rect(28,-13,52,13,'#2d6a2a');
+ rect(-20,-15,20,15,'#24324a');rect(-20,0,-3,15,'#2a4a6a');rect(-20,-15,-3,0,'#3a3f6e');rect(3,0,20,15,'#21566a');rect(3,-15,20,0,'#4a3d2a');rect(-3,-15,3,15,'#3a4a60');
+ rect(-20.8,40.7,-11.2,43.3,'#f4b400');
+ mm.fillStyle='#cfe0ff';mm.font='bold 14px Arial';mm.textAlign='center';
+ [['CLASS',-11.5,8],['LIBRARY',-11.5,-7],['LAB',11.5,8],['PRINCIPAL',11.5,-7],['FIELD',40,1]].forEach(([t,x,z])=>mm.fillText(t,mx(x),mz(z)));
+ hotspots.forEach(h=>{mm.fillStyle=h.color;mm.beginPath();mm.arc(mx(h.x),mz(h.z),4,0,7);mm.fill();});
+ mm.save();mm.translate(mx(player.x),mz(player.z));mm.rotate(-yaw);
+ mm.fillStyle='#ffffff';mm.beginPath();mm.moveTo(0,-11);mm.lineTo(8,9);mm.lineTo(0,4);mm.lineTo(-8,9);mm.closePath();mm.fill();mm.restore();
+}
+
+/* ---------------- LOOP ---------------- */
+const clock=new THREE.Clock();let lastBlink=-1;
+function tick(){
+ const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+ if(mode==='orbit')controls.update();
+ else if(mode==='tween'){tween.t+=dt/tween.dur;const k=Math.min(1,tween.t),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+  camera.position.lerpVectors(tween.from,tween.to,e);camera.quaternion.slerpQuaternions(tween.fromQ,tween.toQ,e);if(k>=1){const d=tween.done;tween=null;d();}}
+ else if(mode==='walk')updateWalk(dt);
+ hotspots.forEach((h,i)=>{h.gem.rotation.y=t*1.6;h.gem.position.y=2.15+Math.sin(t*2+i)*0.08;h.ring.material.opacity=.35+.25*Math.sin(t*3+i);const s=1+.08*Math.sin(t*3+i);h.ring.scale.set(s,s,s);});
+ gatePivot.rotation.z+=((gateOpen?1.35:0)-gatePivot.rotation.z)*Math.min(1,dt*4);
+ lockers.forEach(l=>{l.pivot.rotation.y+=((l.open?1.4:0)-l.pivot.rotation.y)*Math.min(1,dt*5);});
+ flag.rotation.y=Math.sin(t*1.5)*0.15;
+ const b=Math.floor(t*5);if(b!==lastBlink){lastBlink=b;for(let i=0;i<8;i++){const m=ledMats[(Math.random()*ledMats.length)|0];m.color.set(Math.random()>.25?'#45e3a4':Math.random()>.5?'#43e5f5':'#0f2a22');}}
+ renderer.render(scene,camera);requestAnimationFrame(tick);
+}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+tick();
+const ld=$('#loading');ld.style.opacity='0';setTimeout(()=>ld.remove(),500);
+window.__school={get player(){return player},openById:id=>openPanel(hotspots.find(h=>h.id===id)),enterWalk,setXray};
+</script>
+</body>
+</html>
+Here is a game code i want u to edit the change perspective with the movement of mouse and let the Walk controls be the same with WASD

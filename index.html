@@ -150,8 +150,8 @@ body.touch .help{display:none!important}
 
 <div class="walkhud">
  <div class="crosshair" aria-hidden="true"></div>
- <div class="help glass"><b>CONTROLS</b><br><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run<br>Click the screen, then move the mouse to look<br><kbd>E</kbd> or click a marker to interact<br><kbd>Esc</kbd> release mouse / close panel</div>
- <div class="lockhint glass" aria-hidden="true">Click to look around</div>
+ <div class="help glass"><b>CONTROLS</b><br><kbd>W A S D</kbd> move · <kbd>Space</kbd> jump<br><kbd>Ctrl</kbd> run · <kbd>Shift</kbd> sneak<br><kbd>Q</kbd> or click to lock / release the mouse<br><kbd>E</kbd> or click a marker to interact<br><kbd>Esc</kbd> close panel</div>
+ <div class="lockhint glass" aria-hidden="true">Click or press Q to look around</div>
  <div class="minimap glass"><canvas id="minimap" width="420" height="300" aria-label="Minimap showing your position"></canvas></div>
  <button class="btn dark sm exit" id="exitBtn">← Exit to campus view</button>
 </div>
@@ -716,13 +716,15 @@ $('#closeBtn').onclick=closePanel;
 
 /* ---------------- MODES ---------------- */
 let mode='orbit';const player={x:0,z:24};let yaw=0,pitch=0,bobT=0;
+const EYE_HEIGHT=1.65,SNEAK_EYE_HEIGHT=1.25,JUMP_SPEED=5.2,GRAVITY=16;
+let jumpY=0,vy=0,eyeH=EYE_HEIGHT,sprinting=false;
 let tween=null,xray=false,nearest=null,lastLoc='';
 function setXray(on){xray=on;roof.visible=!on;roofExtras.visible=!on;$('#xrayBtn').setAttribute('aria-pressed',on);$('#xrayBtn').textContent=on?'Show roof':'X-ray roof';}
 $('#xrayBtn').onclick=()=>setXray(!xray);
 function enterWalk(x=0,z=24,targetYaw=0,then){
  setXray(false);controls.enabled=false;mode='tween';
  tween={from:camera.position.clone(),to:new THREE.Vector3(x,1.65,z),fromQ:camera.quaternion.clone(),toQ:new THREE.Quaternion().setFromEuler(new THREE.Euler(0,targetYaw,0,'YXZ')),t:0,dur:1.6,
-  done:()=>{player.x=x;player.z=z;yaw=targetYaw;pitch=0;mode='walk';renderer.domElement.focus();then&&then();}};
+  done:()=>{player.x=x;player.z=z;yaw=targetYaw;pitch=0;jumpY=0;vy=0;eyeH=EYE_HEIGHT;mode='walk';renderer.domElement.focus();then&&then();}};
  document.body.classList.add('walking');
 }
 function exitWalk(){
@@ -745,11 +747,14 @@ addEventListener('keydown',e=>{
  if(mode!=='walk')return;
  if(e.code==='KeyE'&&!panelOpen&&nearest){openPanel(nearest);return;}
  if(panelOpen)return;
- if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+ if(e.code==='KeyQ'){e.preventDefault();if(!e.repeat){if(isLocked())unlockPointer();else lockPointer();}return;}
+ if(e.ctrlKey||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ControlLeft','ShiftLeft'].includes(e.code))e.preventDefault();
+ if(e.code==='Space'&&!e.repeat&&jumpY<=0&&vy===0)vy=JUMP_SPEED;
+ if(e.code==='ControlLeft')sprinting=true;
  keys[e.code]=true;
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
-addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));
+addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);sprinting=false;});
 const cvs=renderer.domElement;cvs.tabIndex=0;
 const PITCH_LIMIT=Math.PI/2-0.05;
 const LOOK_SENSITIVITY=0.0022;
@@ -814,15 +819,21 @@ function updateWalk(dt){
   let f=0,s=0;
   if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
   f+=joy.y;s+=joy.x;const len=Math.hypot(f,s);if(len>1){f/=len;s/=len;}
-  const sp=(keys.ShiftLeft||keys.ShiftRight)?7.5:4.2;
+  const sneaking=!!keys.ShiftLeft;
+  if(sneaking||f<=0)sprinting=!!keys.ControlLeft&&!sneaking;
+  const sp=sneaking?2.0:sprinting?7.5:4.2;
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
   const dx=(fx*f+rx*s)*sp*dt,dz=(fz*f+rz*s)*sp*dt;
   if(dx&&!blocked(player.x+dx,player.z))player.x+=dx;
   if(dz&&!blocked(player.x,player.z+dz))player.z+=dz;
   moving=len>0.05;
  }
- bobT+=moving?dt*9:0;
- camera.position.set(player.x,1.65+(moving?Math.sin(bobT)*0.035:0),player.z);
+ if(vy!==0||jumpY>0){vy-=GRAVITY*dt;jumpY+=vy*dt;if(jumpY<=0){jumpY=0;vy=0;}}
+ const grounded=jumpY===0;
+ const targetEye=(!panelOpen&&keys.ShiftLeft)?SNEAK_EYE_HEIGHT:EYE_HEIGHT;
+ eyeH+=(targetEye-eyeH)*Math.min(1,dt*10);
+ bobT+=moving&&grounded?dt*(sprinting?12:9):0;
+ camera.position.set(player.x,eyeH+jumpY+(moving&&grounded?Math.sin(bobT)*0.035:0),player.z);
  camera.rotation.set(pitch,yaw,0,'YXZ');
  let best=null,bd=2.6;for(const h of hotspots){const d=Math.hypot(h.x-player.x,h.z-player.z);if(d<bd){bd=d;best=h;}}
  if(best!==nearest){nearest=best;const p=$('#prompt');if(best){$('#promptName').textContent=best.name;$('#promptSub').textContent=isTouch?'Tap Open to interact':'Press E or click the marker';p.classList.add('show');}else p.classList.remove('show');}

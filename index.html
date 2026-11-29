@@ -249,7 +249,7 @@ const colliders=[];
 function box(w,h,d,material,x,y,z,{cast=true,receive=true,collide=false,parent=scene}={}){
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
  m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=receive;parent.add(m);
- if(collide)colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
+ if(collide)colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,maxY:y+h/2});
  return m;
 }
 function plane(w,h,material,x,y,z,ry=0){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);return m;}
@@ -420,7 +420,7 @@ for(let i=0;i<10;i++){const z=1+i*0.44+0.22;
  box(0.04,0.18,0.03,mat.metal,0.02,0.1,0.36,{parent:pivot});
  lockers.push({id:101+i,pivot,open:false});
 }
-colliders.push({minX:-2.85,maxX:-2.38,minZ:1,maxZ:5.4});
+colliders.push({minX:-2.85,maxX:-2.38,minZ:1,maxZ:5.4,maxY:2});
 sign('SMART LOCKERS',null,2,0.4,-2.83,2.4,3.2,Math.PI/2);
 sign('PRIVACY & SAFETY','Protect · Verify · Be fair · Be transparent',5,1.2,0,2.2,-14.83,0,{bg:'#13253a'});
 box(2.2,0.45,0.5,mat.wood,2.55,0.25,-3,{collide:true});
@@ -511,7 +511,7 @@ box(9.5,2.6,2.6,M('#f4b400',{roughness:.5}),0,1.75,0,{parent:bus});
 box(8.6,0.8,2.64,M('#213044',{roughness:.2,metalness:.3}),-0.2,2.35,0,{parent:bus});
 box(0.1,1.2,2.2,M('#213044',{roughness:.2}),4.76,2.1,0,{parent:bus});
 for(const [wx,wz] of [[-3,1.3],[-3,-1.3],[3,1.3],[3,-1.3]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.35,20),M('#1b1f27'));w.rotation.x=Math.PI/2;w.position.set(wx,0.55,wz);w.castShadow=true;bus.add(w);}
-colliders.push({minX:-20.8,maxX:-11.2,minZ:40.7,maxZ:43.3});
+colliders.push({minX:-20.8,maxX:-11.2,minZ:40.7,maxZ:43.3,maxY:3.05});
 sign('SYNCLASS BUS 08',null,4,0.5,-16,1.25,40.68,Math.PI);
 sign('SYNCLASS BUS 08',null,4,0.5,-16,1.25,43.32,0);
 box(4,0.12,1.8,mat.accent,-16,2.6,38);box(0.12,2.6,0.12,mat.metal,-17.9,1.3,37.2,{collide:true});box(0.12,2.6,0.12,mat.metal,-14.1,1.3,37.2,{collide:true});box(3.8,1.4,0.05,mat.glass,-16,1.4,37.15,{cast:false});
@@ -716,15 +716,15 @@ $('#closeBtn').onclick=closePanel;
 
 /* ---------------- MODES ---------------- */
 let mode='orbit';const player={x:0,z:24};let yaw=0,pitch=0,bobT=0;
-const EYE_HEIGHT=1.65,SNEAK_EYE_HEIGHT=1.25,JUMP_SPEED=5.2,GRAVITY=16;
-let jumpY=0,vy=0,eyeH=EYE_HEIGHT,sprinting=false;
+const EYE_HEIGHT=1.65,SNEAK_EYE_HEIGHT=1.25,JUMP_SPEED=5.9,GRAVITY=16,STEP_HEIGHT=0.06;
+let jumpY=0,vy=0,onGround=true,eyeH=EYE_HEIGHT,sprinting=false;
 let tween=null,xray=false,nearest=null,lastLoc='';
 function setXray(on){xray=on;roof.visible=!on;roofExtras.visible=!on;$('#xrayBtn').setAttribute('aria-pressed',on);$('#xrayBtn').textContent=on?'Show roof':'X-ray roof';}
 $('#xrayBtn').onclick=()=>setXray(!xray);
 function enterWalk(x=0,z=24,targetYaw=0,then){
  setXray(false);controls.enabled=false;mode='tween';
  tween={from:camera.position.clone(),to:new THREE.Vector3(x,1.65,z),fromQ:camera.quaternion.clone(),toQ:new THREE.Quaternion().setFromEuler(new THREE.Euler(0,targetYaw,0,'YXZ')),t:0,dur:1.6,
-  done:()=>{player.x=x;player.z=z;yaw=targetYaw;pitch=0;jumpY=0;vy=0;eyeH=EYE_HEIGHT;mode='walk';renderer.domElement.focus();then&&then();}};
+  done:()=>{player.x=x;player.z=z;yaw=targetYaw;pitch=0;jumpY=0;vy=0;onGround=true;eyeH=EYE_HEIGHT;mode='walk';renderer.domElement.focus();then&&then();}};
  document.body.classList.add('walking');
 }
 function exitWalk(){
@@ -749,7 +749,7 @@ addEventListener('keydown',e=>{
  if(panelOpen)return;
  if(e.code==='KeyQ'){e.preventDefault();if(!e.repeat){if(isLocked())unlockPointer();else lockPointer();}return;}
  if(e.ctrlKey||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ControlLeft','ShiftLeft'].includes(e.code))e.preventDefault();
- if(e.code==='Space'&&!e.repeat&&jumpY<=0&&vy===0)vy=JUMP_SPEED;
+ if(e.code==='Space'&&!e.repeat&&onGround){vy=JUMP_SPEED;onGround=false;}
  if(e.code==='ControlLeft')sprinting=true;
  keys[e.code]=true;
 });
@@ -805,8 +805,12 @@ const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.sty
 joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
 
 /* ---------------- MOVEMENT ---------------- */
-function blocked(x,z){const r=0.32;if(Math.abs(x)>95||Math.abs(z)>95)return true;
- for(const c of colliders){if(c.enabled&&!c.enabled())continue;if(x>c.minX-r&&x<c.maxX+r&&z>c.minZ-r&&z<c.maxZ+r)return true;}return false;}
+const PLAYER_R=0.32;
+const overlaps=(c,x,z)=>(!c.enabled||c.enabled())&&x>c.minX-PLAYER_R&&x<c.maxX+PLAYER_R&&z>c.minZ-PLAYER_R&&z<c.maxZ+PLAYER_R;
+function blocked(x,z,feet=0){if(Math.abs(x)>95||Math.abs(z)>95)return true;
+ for(const c of colliders){if((c.maxY??Infinity)<=feet+STEP_HEIGHT)continue;if(overlaps(c,x,z))return true;}return false;}
+function groundAt(x,z,feet){let g=0;
+ for(const c of colliders){const top=c.maxY??Infinity;if(top<=feet+STEP_HEIGHT&&top>g&&overlaps(c,x,z))g=top;}return g;}
 function locate(x,z){
  if(Math.abs(x)<=20&&Math.abs(z)<=15){if(x<-3)return z>0?'Smart Classroom 8A':'Library';if(x>3)return z>0?'Data Science Lab':"Principal's Office";return z>12.5?'Entrance Lobby':'Main Corridor';}
  if(x>27&&x<53&&Math.abs(z)<14)return 'Sports Field';
@@ -824,12 +828,14 @@ function updateWalk(dt){
   const sp=sneaking?2.0:sprinting?7.5:4.2;
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
   const dx=(fx*f+rx*s)*sp*dt,dz=(fz*f+rz*s)*sp*dt;
-  if(dx&&!blocked(player.x+dx,player.z))player.x+=dx;
-  if(dz&&!blocked(player.x,player.z+dz))player.z+=dz;
+  if(dx&&!blocked(player.x+dx,player.z,jumpY))player.x+=dx;
+  if(dz&&!blocked(player.x,player.z+dz,jumpY))player.z+=dz;
   moving=len>0.05;
  }
- if(vy!==0||jumpY>0){vy-=GRAVITY*dt;jumpY+=vy*dt;if(jumpY<=0){jumpY=0;vy=0;}}
- const grounded=jumpY===0;
+ const ground=groundAt(player.x,player.z,jumpY);
+ if(vy>0||jumpY>ground){vy-=GRAVITY*dt;jumpY+=vy*dt;onGround=false;}
+ if(jumpY<=ground&&vy<=0){jumpY=ground;vy=0;onGround=true;}
+ const grounded=onGround;
  const targetEye=(!panelOpen&&keys.ShiftLeft)?SNEAK_EYE_HEIGHT:EYE_HEIGHT;
  eyeH+=(targetEye-eyeH)*Math.min(1,dt*10);
  bobT+=moving&&grounded?dt*(sprinting?12:9):0;

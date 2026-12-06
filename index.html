@@ -958,8 +958,10 @@ let drag=null;
 cvs.addEventListener('pointerdown',e=>{
  const wasLocked=isLocked();
  drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,id:e.pointerId,wasLocked};
- if(mode==='walk'&&!panelOpen&&!wasLocked)lockPointer();
- if(mode==='walk'&&!isLocked())cvs.setPointerCapture(e.pointerId);
+ if(mode==='walk'&&!wasLocked){
+  try{cvs.setPointerCapture(e.pointerId);}catch{}
+  if(!panelOpen)lockPointer();
+ }
 });
 cvs.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||mode!=='walk'||isLocked())return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
  const k=isTouch?0.006:0.0045;yaw-=dx*k;pitch=clampPitch(pitch-dy*k*0.8);});
